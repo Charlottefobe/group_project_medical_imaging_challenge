@@ -32,3 +32,4 @@ The competition evaluates partial ROC AUC above a true positive rate of 0.80. Re
 not the competition score.
 
 print(test Git)
+print('hallo')
