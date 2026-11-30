@@ -2,7 +2,13 @@ from pathlib import Path
 
 import pandas as pd
 from torch.utils.data import Dataset
-
+from torchvision import transforms
+import h5py
+import io
+from PIL import Image
+import numpy as np
+from sklearn.model_selection import StratifiedGroupKFold
+import torch
 
 def read_metadata(path, training=True):
     """Read metadata and return a pandas DataFrame.
@@ -11,11 +17,26 @@ def read_metadata(path, training=True):
         Training: isic_id, patient_id, target
         Test: isic_id
     """
+    df= pd.read_csv(path)
+    if training:
+        required_columns = ["isic_id", "patient_id", "target"]
+        if not all(col in df.columns for col in required_columns):
+            raise ValueError(f"Missing required columns: {required_columns}")
+        if df["isic_id"].isnull().any() or df["patient_id"].isnull().any() or df["target"].isnull().any():
+            raise ValueError("Missing identifiers in training metadata")
+        if not set(df["target"].unique()).issubset({0, 1}):
+            raise ValueError("Training targets must contain only 0 and 1")
+
     # TODO: Read the CSV file.
     # TODO: Check required columns and missing identifiers.
     # TODO: Check that training targets contain only 0 and 1.
-    raise NotImplementedError("TODO: read and validate metadata")
+    return df
 
+metadata = read_metadata("train-metadata.csv", training=True)
+metadata.head()
+metadata.info()
+metadata["target"].value_counts()
+print(metadata.describe())
 
 def split_metadata(metadata, seed=42):
     """Return training and validation DataFrames.
@@ -29,15 +50,53 @@ def split_metadata(metadata, seed=42):
     # TODO: Split the data using patient_id as the grouping variable.
     # Hint: Consider sklearn.model_selection.StratifiedGroupKFold.
     # TODO: Check patient overlap and class distributions.
-    raise NotImplementedError("TODO: implement a patient-level split")
+    sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
+    #eerste fold = validatie, de rest = training
+    train_idx, val_idx = next(
+        sgkf.split(metadata, metadata["target"], groups=metadata["patient_id"])
+    )
 
+    train_df = metadata.iloc[train_idx].reset_index(drop=True)
+    val_df = metadata.iloc[val_idx].reset_index(drop=True)
+    # Check op patiëntoverlap
+    train_patients = set(train_df["patient_id"])
+    val_patients = set(val_df["patient_id"])
+    if train_patients.intersection(val_patients):
+        raise ValueError("Patient overlap between training and validation sets")
+    else:
+        print("Chill, geen overlap :)")
+
+    return train_df, val_df
+
+splited_metadata=split_metadata(metadata, seed=42)
 
 def build_transforms(image_size=224, training=True):
     """Return a transform mapping an RGB PIL image to a tensor [3, H, W]."""
     # TODO: Resize the image.
     # TODO: Apply augmentation only during training.
     # TODO: Convert to a tensor and normalize.
-    raise NotImplementedError("TODO: define image transforms")
+    if training:
+        transform = transforms.Compose([
+            transforms.Resize((image_size, image_size)),
+            transforms.RandomHorizontalFlip(),
+            transforms.RandomRotation(10),
+            transforms.ToTensor(),
+            transforms.Normalize(
+                mean=[0.5, 0.5, 0.5],
+                std=[0.5, 0.5, 0.5]
+            ),
+        ])
+    else:
+        transform = transforms.Compose([
+            transforms.Resize((image_size, image_size)),
+            transforms.ToTensor(),
+            transforms.Normalize(
+                mean=[0.5, 0.5, 0.5],
+                std=[0.5, 0.5, 0.5]
+            ),
+        ])
+
+    return transform
 
 
 class ISICDataset(Dataset):
@@ -70,14 +129,42 @@ def __getitem__(self, index):
     row = self.metadata.iloc[index]
     isic_id = row["isic_id"]
 
+    if self.training:
+        target = row["target"]
+
     # TODO: Open the HDF5 file using h5py.File.
+    with h5py.File(
+    "train-image.hdf5",
+    "r") as f:
+        #print(type(f))
+        #print(list(f.keys())[:10])
+        #print(list(f.keys()))
+        #for key in f.keys():
+            #print(key, f[key])
     # TODO: Read the encoded image bytes using isic_id as the key.
+        image_bytes = f[isic_id][()]
     # Hint: Decode the bytes using io.BytesIO and PIL.Image.
+        image = Image.open(io.BytesIO(image_bytes))
+
+        print(image.size)
+        image.show()
     # TODO: Convert the image to RGB and apply self.transform.
+    image = image.convert("RGB")
+    if self.transform:
+        image = self.transform(image)
+
     # TODO: Return a dictionary following the contract above.
     # Include target only when self.training is True.
-    #
+    sample = {
+        "image": image,
+        "isic_id": isic_id,
+    }
+
+    if self.training:
+        sample["target"] = target
+
+    return sample
     # Use a context manager for the HDF5 file. Do not share an
     # open file handle between DataLoader workers.
 
-    raise NotImplementedError(f"TODO: load image {isic_id}")
+
