@@ -84,24 +84,6 @@ def split_metadata(metadata, seed=42):
     if not np.array_equal(np.sort(all_idx), np.arange(len(metadata))):
         raise ValueError("Invalid train-validation split")
 
-    # Training set information
-    print("\n--- TRAINING SET ---")
-    print("Number of lesions:", len(train_df))
-    print("Number of patients:", train_df["patient_id"].nunique())
-    print("Class distribution:")
-    print(train_df["target"].value_counts())
-    print("Class percentages:")
-    print(train_df["target"].value_counts(normalize=True) * 100)
-
-    # Validation set information
-    print("\n--- VALIDATION SET ---")
-    print("Number of lesions:", len(val_df))
-    print("Number of patients:", val_df["patient_id"].nunique())
-    print("Class distribution:")
-    print(val_df["target"].value_counts())
-    print("Class percentages:")
-    print(val_df["target"].value_counts(normalize=True) * 100)
-
     return train_df, val_df
 
 splited_metadata=split_metadata(metadata, seed=42)
@@ -202,3 +184,5 @@ def __getitem__(self, index):
     return sample
     # Use a context manager for the HDF5 file. Do not share an
     # open file handle between DataLoader workers.
+
+
