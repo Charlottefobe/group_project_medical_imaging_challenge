@@ -32,7 +32,12 @@ def read_metadata(path, training=True):
     # TODO: Check that training targets contain only 0 and 1.
     return df
 
-metadata = read_metadata("train-metadata.csv", training=True)
+DATA_DIR = Path(r"C:\Data\isic-2024-challenge")
+
+metadata = read_metadata(
+    DATA_DIR / "train-metadata.csv",
+    training=True
+)
 metadata.head()
 metadata.info()
 metadata["target"].value_counts()
@@ -64,7 +69,20 @@ def split_metadata(metadata, seed=42):
     if train_patients.intersection(val_patients):
         raise ValueError("Patient overlap between training and validation sets")
     else:
-        print("Chill, geen overlap :)")
+        print("geen overlap")
+
+    # Check that both splits contain both classes
+    if set(train_df["target"].unique()) != {0, 1}:
+        raise ValueError("Training set does not contain both classes")
+
+    if set(val_df["target"].unique()) != {0, 1}:
+        raise ValueError("Validation set does not contain both classes")
+
+    # Check that every row belongs to exactly one split
+    all_idx = np.concatenate([train_idx, val_idx])
+
+    if not np.array_equal(np.sort(all_idx), np.arange(len(metadata))):
+        raise ValueError("Invalid train-validation split")
 
     return train_df, val_df
 
@@ -134,7 +152,7 @@ def __getitem__(self, index):
 
     # TODO: Open the HDF5 file using h5py.File.
     with h5py.File(
-    "train-image.hdf5",
+    DATA_DIR / "train-image.hdf5",
     "r") as f:
         #print(type(f))
         #print(list(f.keys())[:10])
@@ -166,3 +184,5 @@ def __getitem__(self, index):
     return sample
     # Use a context manager for the HDF5 file. Do not share an
     # open file handle between DataLoader workers.
+
+
