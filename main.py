@@ -55,6 +55,9 @@ def run_training(args):
 
     # 5. Initialize model
     model = SkinLesionClassifier().to(device)
+    if torch.cuda.device_count() > 1:
+       print(f"Using {torch.cuda.device_count()} GPUs")
+       model = nn.DataParallel(model)
 
     # 6. Define loss function
     n_negative = (train_df["target"] == 0).sum()
