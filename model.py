@@ -1,33 +1,24 @@
 from torch import nn
 import torch
+from torchvision.models import resnet50, ResNet50_Weights
 
 
 class SkinLesionClassifier(nn.Module):
+
     def __init__(self):
+
         super().__init__()
 
         # TODO: Define a small CNN or adapt a torchvision backbone.
-        self.features = nn.Sequential(
-            nn.Conv2d(3, 32, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
+        self.backbone = resnet50(weights=ResNet50_Weights.DEFAULT)
 
-            nn.Conv2d(32, 64, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.Conv2d(64, 128, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.AdaptiveAvgPool2d(1)
-        )
+        num_features = self.backbone.fc.in_features
 
         # TODO: Define a classification head with one output per image.
-        self.classifier = nn.Linear(128, 1)
-        
+        self.backbone.fc = nn.Linear(num_features, 1)
 
     def forward(self, images):
+
         """Return raw logits.
 
         Args:
@@ -36,40 +27,49 @@ class SkinLesionClassifier(nn.Module):
         Returns:
             Float tensor with shape [B], including when B equals 1.
         """
+
         # TODO: Extract image features.
-        features = self.features(images)
+        logits = self.backbone(images)
+
         # TODO: Apply the classification head.
-        features = features.flatten(1)
-        logits = self.classifier(features)
+        # (already included in self.backbone.fc)
+
         # TODO: Return logits with the required shape.
         logits = logits.squeeze(1)
+
         # Do not apply sigmoid here when using BCEWithLogitsLoss.
         return logits
 
 
 def predict(model, loader, device):
-  """Generate predictions.
 
-  Returns:
-      A tuple (isic_ids, probabilities) containing aligned lists.
-      Each probability must be a finite number in [0, 1].
-  """
-  # TODO: Enable evaluation mode and disable gradient computation.
-  model.eval()
-  isic_ids = []
-  probabilities = []
+    """Generate predictions.
 
-  with torch.no_grad():
+    Returns:
+        A tuple (isic_ids, probabilities) containing aligned lists.
+        Each probability must be a finite number in [0, 1].
+    """
+
+    # TODO: Enable evaluation mode and disable gradient computation.
+    model.eval()
+
+    isic_ids = []
+    probabilities = []
+
+    with torch.no_grad():
+
         for batch in loader:
+
             images = batch["image"].to(device)
 
+            # TODO: Compute logits and convert them to probabilities.
             logits = model(images)
             probs = torch.sigmoid(logits)
 
+            # TODO: Preserve the association between image IDs and predictions.
             isic_ids.extend(batch["isic_id"])
-            probabilities.extend(probs.cpu().numpy().flatten())
+            probabilities.extend(
+                probs.cpu().numpy().tolist()
+            )
 
-  return (isic_ids, probabilities)
-    # TODO: Compute logits and convert them to probabilities.
-    
-    # TODO: Preserve the association between image IDs and predictions.
+    return isic_ids, probabilities
