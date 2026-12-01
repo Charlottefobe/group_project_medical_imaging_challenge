@@ -166,5 +166,3 @@ def __getitem__(self, index):
     return sample
     # Use a context manager for the HDF5 file. Do not share an
     # open file handle between DataLoader workers.
-
-
