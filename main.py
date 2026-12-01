@@ -45,4 +45,3 @@ if __name__ == "__main__":
       run_training(args)
   else:
       run_prediction(args)
-      
