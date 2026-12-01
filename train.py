@@ -1,9 +1,12 @@
+from tqdm import tqdm
+
+
 def train_one_epoch(model, loader, criterion, optimizer, device):
 
     model.train()
     running_loss = 0.0
 
-    for batch in loader:
+    for batch in tqdm(loader, desc="Training"):
 
         images = batch["image"].to(device)
         targets = batch["target"].to(device)
@@ -17,8 +20,5 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
         optimizer.step()
 
         running_loss += loss.item() * images.size(0)
-
-        print(f"Batch loss: {loss.item():.4f}")
-        return loss.item()
 
     return running_loss / len(loader.dataset)

@@ -32,16 +32,6 @@ def read_metadata(path, training=True):
     # TODO: Check that training targets contain only 0 and 1.
     return df
 
-DATA_DIR = Path(r"C:\Data\isic-2024-challenge")
-
-metadata = read_metadata(
-    DATA_DIR / "train-metadata.csv",
-    training=True
-)
-metadata.head()
-metadata.info()
-metadata["target"].value_counts()
-print(metadata.describe())
 
 def split_metadata(metadata, seed=42):
     """Return training and validation DataFrames.
@@ -86,7 +76,6 @@ def split_metadata(metadata, seed=42):
 
     return train_df, val_df
 
-splited_metadata=split_metadata(metadata, seed=42)
 
 def build_transforms(image_size=224, training=True):
     """Return a transform mapping an RGB PIL image to a tensor [3, H, W]."""
