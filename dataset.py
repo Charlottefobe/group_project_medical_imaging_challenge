@@ -17,7 +17,7 @@ def read_metadata(path, training=True):
         Training: isic_id, patient_id, target
         Test: isic_id
     """
-    df= pd.read_csv(path)
+    df = pd.read_csv(path, low_memory=False)
     if training:
         required_columns = ["isic_id", "patient_id", "target"]
         if not all(col in df.columns for col in required_columns):
@@ -131,58 +131,37 @@ class ISICDataset(Dataset):
     shape [B].
 """
 
+    def __init__(self, metadata, image_path, transform, training=True):
+        self.metadata = metadata.reset_index(drop=True).copy()
+        self.image_path = Path(image_path)
+        self.transform = transform
+        self.training = training
 
-def __init__(self, metadata, image_path, transform, training=True):
-    self.metadata = metadata.reset_index(drop=True).copy()
-    self.image_path = Path(image_path)
-    self.transform = transform
-    self.training = training
+    def __len__(self):
+        return len(self.metadata)
 
+    def __getitem__(self, index):
 
-def __len__(self):
-    return len(self.metadata)
+        row = self.metadata.iloc[index]
+        isic_id = row["isic_id"]
 
+        with h5py.File(self.image_path, "r") as f:
+            image_bytes = f[isic_id][()]
 
-def __getitem__(self, index):
-    row = self.metadata.iloc[index]
-    isic_id = row["isic_id"]
-
-    if self.training:
-        target = row["target"]
-
-    # TODO: Open the HDF5 file using h5py.File.
-    with h5py.File(
-    DATA_DIR / "train-image.hdf5",
-    "r") as f:
-        #print(type(f))
-        #print(list(f.keys())[:10])
-        #print(list(f.keys()))
-        #for key in f.keys():
-            #print(key, f[key])
-    # TODO: Read the encoded image bytes using isic_id as the key.
-        image_bytes = f[isic_id][()]
-    # Hint: Decode the bytes using io.BytesIO and PIL.Image.
         image = Image.open(io.BytesIO(image_bytes))
+        image = image.convert("RGB")
 
-        print(image.size)
-        image.show()
-    # TODO: Convert the image to RGB and apply self.transform.
-    image = image.convert("RGB")
-    if self.transform:
-        image = self.transform(image)
+        if self.transform:
+            image = self.transform(image)
 
-    # TODO: Return a dictionary following the contract above.
-    # Include target only when self.training is True.
-    sample = {
-        "image": image,
-        "isic_id": isic_id,
-    }
+        sample = {
+            "image": image,
+            "isic_id": isic_id,
+        }
 
-    if self.training:
-        sample["target"] = target
+        if self.training:
+            sample["target"] = torch.tensor(
+                row["target"], dtype=torch.float32
+            )
 
-    return sample
-    # Use a context manager for the HDF5 file. Do not share an
-    # open file handle between DataLoader workers.
-
-
+        return sample
