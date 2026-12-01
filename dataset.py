@@ -89,8 +89,8 @@ def build_transforms(image_size=224, training=True):
             transforms.RandomRotation(10),
             transforms.ToTensor(),
             transforms.Normalize(
-                mean=[0.5, 0.5, 0.5],
-                std=[0.5, 0.5, 0.5]
+               mean=[0.485, 0.456, 0.406],
+               std=[0.229, 0.224, 0.225]
             ),
         ])
     else:
@@ -98,8 +98,8 @@ def build_transforms(image_size=224, training=True):
             transforms.Resize((image_size, image_size)),
             transforms.ToTensor(),
             transforms.Normalize(
-                mean=[0.5, 0.5, 0.5],
-                std=[0.5, 0.5, 0.5]
+                mean=[0.485, 0.456, 0.406],
+                std=[0.229, 0.224, 0.225]
             ),
         ])
 
@@ -125,6 +125,7 @@ class ISICDataset(Dataset):
         self.image_path = Path(image_path)
         self.transform = transform
         self.training = training
+        self.h5_file = None
 
     def __len__(self):
         return len(self.metadata)
@@ -134,8 +135,10 @@ class ISICDataset(Dataset):
         row = self.metadata.iloc[index]
         isic_id = row["isic_id"]
 
-        with h5py.File(self.image_path, "r") as f:
-            image_bytes = f[isic_id][()]
+        if self.h5_file is None:
+          self.h5_file = h5py.File(self.image_path, "r")
+
+        image_bytes = self.h5_file[isic_id][()]
 
         image = Image.open(io.BytesIO(image_bytes))
         image = image.convert("RGB")
