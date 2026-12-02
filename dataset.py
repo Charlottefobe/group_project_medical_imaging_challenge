@@ -32,11 +32,17 @@ def read_metadata(path, training=True):
     # TODO: Check that training targets contain only 0 and 1.
     return df
 
-DATA_DIR = Path("isic-2024-challenge")
+KAGGLE_DIR = Path("/kaggle/input/competitions/isic-2024-challenge")
+LOCAL_DIR = Path("isic-2024-challenge")
+
+DATA_DIR = KAGGLE_DIR if KAGGLE_DIR.exists() else LOCAL_DIR
 metadata = read_metadata(
     DATA_DIR / "train-metadata.csv",
     training=True
 )
+
+from pathlib import Path
+
 metadata.head()
 metadata.info()
 metadata["target"].value_counts()
