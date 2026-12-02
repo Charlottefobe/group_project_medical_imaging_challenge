@@ -9,6 +9,8 @@ from PIL import Image
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold
 import torch
+import cv2
+from sklearn.preprocessing import StandardScaler
 
 def read_metadata(path, training=True):
     """Read metadata and return a pandas DataFrame.
@@ -53,29 +55,95 @@ print(pd.crosstab(
 
 
 metadata = metadata.drop(
-    columns=[
-        "lesion_id",
-        "iddx_5",
-        "iddx_4",
-        "iddx_3",
-        "iddx_2",
-        "mel_mitotic_index",
-        "mel_thick_mm",  
-        "iddx_1",
-        "iddx_full"
-    ]
-)
-metadata["sex"] = metadata["sex"].fillna("unknown")
-metadata["anatom_site_general"] = (
-    metadata["anatom_site_general"]
-    .fillna("unknown")
-)
-metadata["age_approx"] = (
-    metadata["age_approx"]
-    .fillna(metadata["age_approx"].median())
+    ["target",          # niet als input gebruiken
+    "isic_id",          # identifier
+    "patient_id",       # identifier
+    "lesion_id",        # 94.5% missing
+
+    # data leakage
+    "iddx_full",
+    "iddx_1",
+    "iddx_2",
+    "iddx_3",
+    "iddx_4",
+    "iddx_5",
+
+    # bijna volledig missing
+    "mel_mitotic_index",
+    "mel_thick_mm",
+
+    # waarschijnlijk niet relevant
+    "copyright_license",
+    "attribution"
+]
+) #droppen
+#aanvullen
+numerieke_cols = metadata.select_dtypes(include=["int64", "float64"]).columns
+for col in numerieke_cols:
+    metadata[col] = metadata[col].fillna(metadata[col].median())
+
+categorische_cols = metadata.select_dtypes(include=["object", "string"]).columns
+for col in categorische_cols:
+    metadata[col] = metadata[col].fillna("unknown")
+
+#encodering van categorische kolommen
+metadata = pd.get_dummies(
+    metadata,
+    columns=categorische_cols,
+    drop_first=True
 )
 
-def split_metadata(metadata, seed=42):
+#normaliseren
+scaler = StandardScaler()
+metadata_scaled = pd.DataFrame(
+    scaler.fit_transform(metadata),
+    columns=metadata.columns,
+    index=metadata.index
+)
+
+def keep_lesion_only(image):
+    img = cv2.cvtColor(image, cv2.COLOR_RGB2LAB)
+
+    L, A, B = cv2.split(img)
+
+    _, mask = cv2.threshold(
+        L,
+        0,
+        255,
+        cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
+    )
+
+    kernel = np.ones((5,5), np.uint8)
+
+    mask = cv2.morphologyEx(
+        mask,
+        cv2.MORPH_CLOSE,
+        kernel
+    )
+
+    result = image.copy()
+
+    result[mask == 0] = 255
+
+    return result
+
+"""
+Een nauwkeurigere versie van de keep lesion only:
+num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+
+largest = 1 + np.argmax(
+    stats[1:, cv2.CC_STAT_AREA]
+)
+
+mask = (labels == largest).astype(np.uint8)
+
+result = image.copy()
+result[mask == 0] = 255
+
+weet niet of dit beter zou zijn. misschien testje doen.
+"""
+
+def split_metadata(metadata_scaled, seed=42):
     """Return training and validation DataFrames.
 
     Requirements:
@@ -90,11 +158,11 @@ def split_metadata(metadata, seed=42):
     sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
     #eerste fold = validatie, de rest = training
     train_idx, val_idx = next(
-        sgkf.split(metadata, metadata["target"], groups=metadata["patient_id"])
+        sgkf.split(metadata_scaled, metadata_scaled["target"], groups=metadata_scaled["patient_id"])
     )
 
-    train_df = metadata.iloc[train_idx].reset_index(drop=True)
-    val_df = metadata.iloc[val_idx].reset_index(drop=True)
+    train_df = metadata_scaled.iloc[train_idx].reset_index(drop=True)
+    val_df = metadata_scaled.iloc[val_idx].reset_index(drop=True)
     # Check op patiëntoverlap
     train_patients = set(train_df["patient_id"])
     val_patients = set(val_df["patient_id"])
@@ -113,12 +181,12 @@ def split_metadata(metadata, seed=42):
     # Check that every row belongs to exactly one split
     all_idx = np.concatenate([train_idx, val_idx])
 
-    if not np.array_equal(np.sort(all_idx), np.arange(len(metadata))):
+    if not np.array_equal(np.sort(all_idx), np.arange(len(metadata_scaled))):
         raise ValueError("Invalid train-validation split")
 
     return train_df, val_df
 
-splited_metadata=split_metadata(metadata, seed=42)
+splited_metadata=split_metadata(metadata_scaled, seed=42)
 
 def build_transforms(image_size=224, training=True):
     """Return a transform mapping an RGB PIL image to a tensor [3, H, W]."""
