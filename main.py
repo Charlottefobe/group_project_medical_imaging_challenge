@@ -106,7 +106,7 @@ def run_training(args):
 
     scaler = torch.amp.GradScaler(
         "cuda",
-        enabled=device.type == "cuda"
+        enabled=False
     )
 
     # 8. Initialize training state
@@ -245,13 +245,17 @@ def run_training(args):
             )
         }, args.output_dir / "last_checkpoint.pt")
 
-        # 14. Early stopping
-        if epochs_without_improvement >= args.patience:
+        # 14. Early stopping (optional)
+        if args.patience > 0 and epochs_without_improvement >= args.patience:
 
-            print("Early stopping triggered.")
-            break
+          print("Early stopping triggered.")
+          break
 
-    print(f"\nBest validation pAUC: {best_pauc:.4f}")
+    if history:
+       best_epoch = max(history, key=lambda x: x["pauc"])
+
+       print(f"\nBest epoch: {best_epoch['epoch']}")
+       print(f"Best validation pAUC: {best_pauc:.4f}")
 
 
 def run_prediction(args):

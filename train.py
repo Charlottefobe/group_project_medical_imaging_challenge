@@ -9,9 +9,9 @@ def train_one_epoch(model, loader, criterion, optimizer, device, scaler):
     model.train()
     running_loss = 0.0
 
-    use_amp = device.type == "cuda"
+    use_amp = False  # NEW: FP32
 
-    for batch in tqdm(loader, desc="Training"):
+    for batch_idx, batch in enumerate(tqdm(loader, desc="Training")):
 
         images = batch["image"].to(device)
         targets = batch["target"].to(device)
@@ -22,7 +22,23 @@ def train_one_epoch(model, loader, criterion, optimizer, device, scaler):
             logits = model(images)
             loss = criterion(logits, targets)
 
+        # NEW: Check for numerical instability
+        if not torch.isfinite(loss):
+            raise RuntimeError(
+                f"Non-finite training loss at batch {batch_idx}"
+            )
+
         scaler.scale(loss).backward()
+
+        # NEW: Gradient clipping
+        scaler.unscale_(optimizer)
+
+        torch.nn.utils.clip_grad_norm_(
+            model.parameters(),
+            max_norm=1.0,
+            error_if_nonfinite=True
+        )
+
         scaler.step(optimizer)
         scaler.update()
 
@@ -60,11 +76,13 @@ def validate(model, loader, criterion, device):
     all_probs = []
     all_ids = []
 
-    use_amp = device.type == "cuda"
+    use_amp = False  # NEW: FP32
 
     with torch.no_grad():
 
-        for batch in tqdm(loader, desc="Validation"):
+        for batch_idx, batch in enumerate(
+            tqdm(loader, desc="Validation")
+        ):
 
             images = batch["image"].to(device)
             targets = batch["target"].to(device)
@@ -75,6 +93,17 @@ def validate(model, loader, criterion, device):
             ):
                 logits = model(images)
                 loss = criterion(logits, targets)
+
+            # NEW: Check for numerical instability
+            if not torch.isfinite(logits).all():
+                raise RuntimeError(
+                    f"Non-finite validation logits at batch {batch_idx}"
+                )
+
+            if not torch.isfinite(loss):
+                raise RuntimeError(
+                    f"Non-finite validation loss at batch {batch_idx}"
+                )
 
             probs = torch.sigmoid(logits.float())
 
