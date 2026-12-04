@@ -53,96 +53,6 @@ print(pd.crosstab(
     metadata["target"]
 )) #data leakage
 
-
-metadata = metadata.drop(
-    ["target",          # niet als input gebruiken
-    "isic_id",          # identifier
-    "patient_id",       # identifier
-    "lesion_id",        # 94.5% missing
-
-    # data leakage
-    "iddx_full",
-    "iddx_1",
-    "iddx_2",
-    "iddx_3",
-    "iddx_4",
-    "iddx_5",
-
-    # bijna volledig missing
-    "mel_mitotic_index",
-    "mel_thick_mm",
-
-    # waarschijnlijk niet relevant
-    "copyright_license",
-    "attribution"
-]
-) #droppen
-#aanvullen
-numerieke_cols = metadata.select_dtypes(include=["int64", "float64"]).columns
-for col in numerieke_cols:
-    metadata[col] = metadata[col].fillna(metadata[col].median())
-
-categorische_cols = metadata.select_dtypes(include=["object", "string"]).columns
-for col in categorische_cols:
-    metadata[col] = metadata[col].fillna("unknown")
-
-#encodering van categorische kolommen
-metadata = pd.get_dummies(
-    metadata,
-    columns=categorische_cols,
-    drop_first=True
-)
-
-#normaliseren
-scaler = StandardScaler()
-metadata_scaled = pd.DataFrame(
-    scaler.fit_transform(metadata),
-    columns=metadata.columns,
-    index=metadata.index
-)
-
-def keep_lesion_only(image):
-    img = cv2.cvtColor(image, cv2.COLOR_RGB2LAB)
-
-    L, A, B = cv2.split(img)
-
-    _, mask = cv2.threshold(
-        L,
-        0,
-        255,
-        cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
-    )
-
-    kernel = np.ones((5,5), np.uint8)
-
-    mask = cv2.morphologyEx(
-        mask,
-        cv2.MORPH_CLOSE,
-        kernel
-    )
-
-    result = image.copy()
-
-    result[mask == 0] = 255
-
-    return result
-
-"""
-Een nauwkeurigere versie van de keep lesion only:
-num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
-
-largest = 1 + np.argmax(
-    stats[1:, cv2.CC_STAT_AREA]
-)
-
-mask = (labels == largest).astype(np.uint8)
-
-result = image.copy()
-result[mask == 0] = 255
-
-weet niet of dit beter zou zijn. misschien testje doen.
-"""
-
 def split_metadata(metadata_scaled, seed=42):
     """Return training and validation DataFrames.
 
@@ -186,7 +96,154 @@ def split_metadata(metadata_scaled, seed=42):
 
     return train_df, val_df
 
-splited_metadata=split_metadata(metadata_scaled, seed=42)
+train_df, val_df = split_metadata(metadata, seed=42)
+metadata = metadata.drop(
+    columns=[
+        "mel_mitotic_index",
+        "mel_thick_mm",
+        "lesion_id",
+        "iddx_full",
+        "iddx_1",
+        "iddx_2",
+        "iddx_3",
+        "iddx_4",
+        "iddx_5",
+        "copyright_license",
+        "attribution"
+    ]
+) #droppen
+
+#aanvullen
+numerieke_cols = metadata.select_dtypes(include=["int64", "float64"]).columns
+for col in numerieke_cols:
+    metadata[col] = metadata[col].fillna(metadata[col].median())
+
+categorische_cols = metadata.select_dtypes(include=["object", "string"]).columns
+categorische_cols = [
+    col for col in categorische_cols
+    if col not in ["isic_id", "patient_id"]
+]
+for col in categorische_cols:
+    metadata[col] = metadata[col].fillna("unknown")
+
+#encodering van categorische kolommen
+metadata = pd.get_dummies(
+    metadata,
+    columns=categorische_cols,
+    drop_first=True
+)
+
+#normaliseren
+scaler = StandardScaler()
+cols_to_scale = [
+    c for c in metadata.columns
+    if c not in ["target", "isic_id", "patient_id"]
+]
+
+metadata[cols_to_scale] = scaler.fit_transform(
+    metadata[cols_to_scale]
+)
+print(metadata.columns)
+
+def keep_lesion_only(image):
+    """
+    Segmenteer de laesie en maak de achtergrond wit.
+    """
+    lab = cv2.cvtColor(image, cv2.COLOR_RGB2LAB)
+    L, A, B = cv2.split(lab)
+    _, mask = cv2.threshold(L, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    kernel = np.ones((5, 5), np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+
+    # grootste verbonden component zoeken
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+    if num_labels > 1:
+        largest = 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA])
+        mask = (labels == largest).astype(np.uint8) * 255
+
+    result = image.copy()
+    result[mask == 0] = 255
+
+    return result
+
+#deze functie is een uitbreiding van keep_lesion_only. Dus eerst keep_lesion_only en dan deze eens uittesten
+def lesion_roi_crop(image, padding=20):
+    """
+    Segmenteer de laesie en crop naar de ROI.
+    Achtergrond binnen de ROI wordt wit gemaakt.
+    """
+    lab = cv2.cvtColor(image, cv2.COLOR_RGB2LAB)
+    L, A, B = cv2.split(lab)
+    _, mask = cv2.threshold(L, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    kernel = np.ones((5, 5), np.uint8)
+
+    # kleine ruis verwijderen; erosion
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+
+    # kleine gaten vullen, dilation
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+
+    # grootste component behouden
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+
+    if num_labels <= 1:
+        return image
+
+    largest = 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA])
+    mask = (labels == largest).astype(np.uint8) * 255
+
+    # bounding box bepalen
+    ys, xs = np.where(mask > 0)
+
+    x_min = xs.min()
+    x_max = xs.max()
+    y_min = ys.min()
+    y_max = ys.max()
+
+    # beetje context behouden
+    x_min = max(0, x_min - padding)
+    y_min = max(0, y_min - padding)
+    x_max = min(image.shape[1], x_max + padding)
+    y_max = min(image.shape[0], y_max + padding)
+
+    # crop uitvoeren
+    cropped_img = image[y_min:y_max, x_min:x_max].copy()
+    cropped_mask = mask[y_min:y_max, x_min:x_max]
+
+    # achtergrond wit maken
+    cropped_img[cropped_mask == 0] = 255
+
+    return cropped_img
+
+#haar is een artefact dus verwijderen om impact te zien.
+def remove_hair_dullrazor(image):
+    """
+    Verwijder haren uit een RGB-afbeelding.
+    """
+
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (17, 17))
+    blackhat = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel)
+    _, hair_mask = cv2.threshold(blackhat, 10, 255, cv2.THRESH_BINARY)
+    result = cv2.inpaint(image, hair_mask, 3, cv2.INPAINT_TELEA)
+
+    return result
+
+#contrast; weet eig niet of het bij ons nog zo slim is omdat je al witte achtergrond hebt en dan roi erbij komt
+#dus kunnen we zien of het verschil maakt in ons voordeel.
+def apply_clahe(image):
+    """
+    Contrastverbetering via CLAHE.
+    """
+
+    lab = cv2.cvtColor(image, cv2.COLOR_RGB2LAB)
+    l, a, b = cv2.split(lab)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    l = clahe.apply(l)
+    lab = cv2.merge([l, a, b])
+    result = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
+
+    return result
 
 def build_transforms(image_size=224, training=True):
     """Return a transform mapping an RGB PIL image to a tensor [3, H, W]."""
@@ -199,20 +256,12 @@ def build_transforms(image_size=224, training=True):
             transforms.RandomHorizontalFlip(),
             transforms.RandomRotation(10),
             transforms.ToTensor(),
-            transforms.Normalize(
-                mean=[0.5, 0.5, 0.5],
-                std=[0.5, 0.5, 0.5]
-            ),
-        ])
+            transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),])
     else:
         transform = transforms.Compose([
             transforms.Resize((image_size, image_size)),
             transforms.ToTensor(),
-            transforms.Normalize(
-                mean=[0.5, 0.5, 0.5],
-                std=[0.5, 0.5, 0.5]
-            ),
-        ])
+            transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),])
 
     return transform
 
@@ -268,6 +317,9 @@ def __getitem__(self, index):
         image.show()
     # TODO: Convert the image to RGB and apply self.transform.
     image = image.convert("RGB")
+    image = np.array(image)
+    image = keep_lesion_only(image)
+    #image = lesion_roi_crop(image)
     if self.transform:
         image = self.transform(image)
 
