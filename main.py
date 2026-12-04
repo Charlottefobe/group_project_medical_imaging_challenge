@@ -11,7 +11,7 @@ from dataset import (
     read_metadata,
     split_metadata,
 )
-from model import SkinLesionClassifier
+from model import SkinLesionClassifier, predict
 
 import torch
 from torch import nn
@@ -260,7 +260,74 @@ def run_training(args):
 
 def run_prediction(args):
     """Load a checkpoint and export submission.csv."""
-    # TODO
+    # 1. Set device
+    device = torch.device(
+        "cuda" if torch.cuda.is_available() else "cpu"
+    )
+    print(f"Using device: {device}")
+
+    # 2. Read test metadata
+    test_df = read_metadata(
+        args.data_dir / "test-metadata.csv",
+        training=False
+    )
+
+    # 3. Create test dataset
+    test_dataset = ISICDataset(
+        metadata=test_df,
+        image_path=args.data_dir / "test-image.hdf5",
+        transform=build_transforms(
+            image_size=args.image_size,
+            training=False
+        ),
+        training=False
+    )
+
+    # 4. Create DataLoader
+    test_loader = DataLoader(
+        test_dataset,
+        batch_size=args.batch_size,
+        shuffle=False,
+        num_workers=args.num_workers
+    )
+
+    # 5. Load trained model
+    model = SkinLesionClassifier().to(device)
+
+    model.load_state_dict(
+        torch.load(
+            args.checkpoint,
+            map_location=device,
+            weights_only=True
+        )
+    )
+
+    model.eval()
+    print("Model loaded successfully!")
+
+    # 6. Generate predictions
+    isic_ids, probabilities = predict(
+        model, test_loader, device
+    )
+
+    if not np.isfinite(probabilities).all():
+        raise ValueError("Non-finite predictions detected")
+
+    # 7. Save predictions
+    submission = pd.DataFrame({
+        "isic_id": isic_ids,
+        "target": probabilities
+    })
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    submission.to_csv(
+        args.output_dir / "submission.csv",
+        index=False
+    )
+
+    print(f"Predictions saved: {len(submission)}")
+    print(f"Submission saved to {args.output_dir / 'submission.csv'}")
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ def train_one_epoch(model, loader, criterion, optimizer, device, scaler):
             logits = model(images)
             loss = criterion(logits, targets)
 
-        # NEW: Check for numerical instability
+        # Check for numerical instability
         if not torch.isfinite(loss):
             raise RuntimeError(
                 f"Non-finite training loss at batch {batch_idx}"
@@ -76,7 +76,7 @@ def validate(model, loader, criterion, device):
     all_probs = []
     all_ids = []
 
-    use_amp = False  # NEW: FP32
+    use_amp = False  # Use FP32 for numerical stability
 
     with torch.no_grad():
 
