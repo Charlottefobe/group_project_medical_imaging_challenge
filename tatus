@@ -1,0 +1,187 @@
+[1mdiff --git a/dataset.py b/dataset.py[m
+[1mindex 9eba34e..2bef732 100644[m
+[1m--- a/dataset.py[m
+[1m+++ b/dataset.py[m
+[36m@@ -32,12 +32,7 @@[m [mdef read_metadata(path, training=True):[m
+     # TODO: Check that training targets contain only 0 and 1.[m
+     return df[m
+ [m
+[31m-DATA_DIR = Path(r"C:\Data\isic-2024-challenge")[m
+[31m-[m
+[31m-metadata = read_metadata([m
+[31m-    DATA_DIR / "train-metadata.csv",[m
+[31m-    training=True[m
+[31m-)[m
+[32m+[m[32mmetadata = read_metadata("train-metadata.csv", training=True)[m[41m[m
+ metadata.head()[m
+ metadata.info()[m
+ metadata["target"].value_counts()[m
+[1mdiff --git a/main.py b/main.py[m
+[1mindex e9073f1..c721797 100644[m
+[1m--- a/main.py[m
+[1m+++ b/main.py[m
+[36m@@ -7,14 +7,160 @@[m [mfrom dataset import ([m
+     split_metadata,[m
+ )[m
+ from model import SkinLesionClassifier[m
+[32m+[m[32mfrom torch.utils.data import DataLoader[m[41m[m
+[32m+[m[32mimport torch[m[41m[m
+[32m+[m[32mfrom torch import nn[m[41m[m
+[32m+[m[32mimport pandas as pd[m[41m[m
+[32m+[m[32mfrom torch.utils.data import DataLoader[m[41m[m
+ [m
+ def run_training(args):[m
+[31m-    """Build the training pipeline and save the best checkpoint."""[m
+[31m-    # TODO:[m
+[32m+[m[41m[m
+[32m+[m[32m    device = torch.device([m[41m[m
+[32m+[m[32m        "cuda" if torch.cuda.is_available() else "cpu"[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    metadata = read_metadata(args.metadata_csv)[m[41m[m
+[32m+[m[32m    train_df, val_df = split_metadata(metadata)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    train_ds = ISICDataset([m[41m[m
+[32m+[m[32m        train_df,[m[41m[m
+[32m+[m[32m        transform=build_transforms(training=True),[m[41m[m
+[32m+[m[32m        training=True,[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    val_ds = ISICDataset([m[41m[m
+[32m+[m[32m        val_df,[m[41m[m
+[32m+[m[32m        transform=build_transforms(training=False),[m[41m[m
+[32m+[m[32m        training=True,[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    train_loader = DataLoader([m[41m[m
+[32m+[m[32m        train_ds,[m[41m[m
+[32m+[m[32m        batch_size=args.batch_size,[m[41m[m
+[32m+[m[32m        shuffle=True,[m[41m[m
+[32m+[m[32m        num_workers=2,[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    val_loader = DataLoader([m[41m[m
+[32m+[m[32m        val_ds,[m[41m[m
+[32m+[m[32m        batch_size=args.batch_size,[m[41m[m
+[32m+[m[32m        shuffle=False,[m[41m[m
+[32m+[m[32m        num_workers=2,[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    model = SkinLesionClassifier().to(device)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    criterion = nn.BCEWithLogitsLoss()[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    optimizer = torch.optim.Adam([m[41m[m
+[32m+[m[32m        model.parameters(),[m[41m[m
+[32m+[m[32m        lr=args.lr[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    best_val_loss = float("inf")[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    for epoch in range(args.epochs):[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m        model.train()[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m        for batch in train_loader:[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            images = batch["image"].to(device)[m[41m[m
+[32m+[m[32m            targets = batch["target"].float().to(device)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            optimizer.zero_grad()[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            logits = model(images)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            loss = criterion(logits, targets)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            loss.backward()[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            optimizer.step()[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m        model.eval()[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m        running_loss = 0.0[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m        with torch.no_grad():[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            for batch in val_loader:[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m                images = batch["image"].to(device)[m[41m[m
+[32m+[m[32m                targets = batch["target"].float().to(device)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m                logits = model(images)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m                loss = criterion(logits, targets)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m                running_loss += loss.item()[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m        val_loss = running_loss / len(val_loader)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m        print([m[41m[m
+[32m+[m[32m            f"Epoch {epoch+1}: val_loss={val_loss:.4f}"[m[41m[m
+[32m+[m[32m        )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m        if val_loss < best_val_loss:[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            best_val_loss = val_loss[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            torch.save([m[41m[m
+[32m+[m[32m                model.state_dict(),[m[41m[m
+[32m+[m[32m                args.checkpoint,[m[41m[m
+[32m+[m[32m            )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m            print("Saved checkpoint")[m[41m[m
+[32m+[m[41m[m
+ [m
+ def run_prediction(args):[m
+[31m-  """Load a checkpoint and export submission.csv."""[m
+[31m-  # TODO:[m
+[32m+[m[41m[m
+[32m+[m[32m    device = torch.device([m[41m[m
+[32m+[m[32m        "cuda" if torch.cuda.is_available() else "cpu"[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    metadata = read_metadata(args.metadata_csv)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    ds = ISICDataset([m[41m[m
+[32m+[m[32m        metadata,[m[41m[m
+[32m+[m[32m        transform=build_transforms(training=False),[m[41m[m
+[32m+[m[32m        training=False,[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    loader = DataLoader([m[41m[m
+[32m+[m[32m        ds,[m[41m[m
+[32m+[m[32m        batch_size=args.batch_size,[m[41m[m
+[32m+[m[32m        shuffle=False,[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    model = SkinLesionClassifier().to(device)[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    model.load_state_dict([m[41m[m
+[32m+[m[32m        torch.load([m[41m[m
+[32m+[m[32m            args.checkpoint,[m[41m[m
+[32m+[m[32m            map_location=device,[m[41m[m
+[32m+[m[32m        )[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    isic_ids, probabilities = predict([m[41m[m
+[32m+[m[32m        model,[m[41m[m
+[32m+[m[32m        loader,[m[41m[m
+[32m+[m[32m        device,[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    submission = pd.DataFrame([m[41m[m
+[32m+[m[32m        {[m[41m[m
+[32m+[m[32m            "isic_id": isic_ids,[m[41m[m
+[32m+[m[32m            "target": probabilities,[m[41m[m
+[32m+[m[32m        }[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    submission.to_csv([m[41m[m
+[32m+[m[32m        "submission.csv",[m[41m[m
+[32m+[m[32m        index=False,[m[41m[m
+[32m+[m[32m    )[m[41m[m
+[32m+[m[41m[m
+[32m+[m[32m    print("submission.csv created")[m[41m[m
+ [m
+ [m
+ [m
