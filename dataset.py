@@ -31,6 +31,54 @@ def read_metadata(path, training=True):
 
     return df
 
+KAGGLE_DIR = Path("/kaggle/input/competitions/isic-2024-challenge")
+LOCAL_DIR = Path("isic-2024-challenge")
+
+DATA_DIR = KAGGLE_DIR if KAGGLE_DIR.exists() else LOCAL_DIR
+metadata = read_metadata(
+    DATA_DIR / "train-metadata.csv",
+    training=True
+)
+
+from pathlib import Path
+
+metadata.head()
+metadata.info()
+metadata["target"].value_counts()
+print(metadata.describe())
+print(metadata.isnull().mean().sort_values(ascending=False))
+print(pd.crosstab(
+    metadata["iddx_full"],
+    metadata["target"]
+))  #data leakage
+print(pd.crosstab(
+    metadata["iddx_1"],
+    metadata["target"]
+)) #data leakage
+
+
+metadata = metadata.drop(
+    columns=[
+        "lesion_id",
+        "iddx_5",
+        "iddx_4",
+        "iddx_3",
+        "iddx_2",
+        "mel_mitotic_index",
+        "mel_thick_mm",  
+        "iddx_1",
+        "iddx_full"
+    ]
+)
+metadata["sex"] = metadata["sex"].fillna("unknown")
+metadata["anatom_site_general"] = (
+    metadata["anatom_site_general"]
+    .fillna("unknown")
+)
+metadata["age_approx"] = (
+    metadata["age_approx"]
+    .fillna(metadata["age_approx"].median())
+)
 
 def split_metadata(metadata, seed=42):
     """Return training and validation DataFrames.
