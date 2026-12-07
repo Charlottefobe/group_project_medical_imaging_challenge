@@ -4,6 +4,14 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 import random
+from model import SkinLesionClassifier, predict
+
+import torch
+from torch import nn
+from torch.utils.data import DataLoader
+from train import train_one_epoch, validate
+
+
 
 from dataset import (
     ISICDataset,
@@ -12,12 +20,6 @@ from dataset import (
     split_metadata,
     remove_hair_dullrazor,
 )
-from model import SkinLesionClassifier, predict
-
-import torch
-from torch import nn
-from torch.utils.data import DataLoader
-from train import train_one_epoch, validate
 
 
 def run_training(args):
@@ -46,6 +48,8 @@ def run_training(args):
         metadata, seed=args.seed
     )
 
+    #Neem slechts 10% van de metadata
+    train_df = train_df.sample(frac=0.1, random_state=args.seed)
     # 3. Create datasets
 
     train_dataset = ISICDataset(
@@ -364,7 +368,7 @@ if __name__ == "__main__":
         default=Path("outputs")
     )
 
-    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--epochs", type=int, default=1)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--image-size", type=int, default=224)
     parser.add_argument("--lr", type=float, default=1e-4)
