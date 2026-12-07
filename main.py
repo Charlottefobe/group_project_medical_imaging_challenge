@@ -10,7 +10,7 @@ from dataset import (
     build_transforms,
     read_metadata,
     split_metadata,
-    preprocess_metadata,
+    
 )
 from model import SkinLesionClassifier, predict
 
@@ -47,6 +47,7 @@ def run_training(args):
     )
 
     # 3. Create datasets
+
     train_dataset = ISICDataset(
         metadata=train_df,
         image_path=args.data_dir / "train-image.hdf5",
@@ -54,8 +55,7 @@ def run_training(args):
             image_size=args.image_size,
             training=True
         ),
-        training=True, 
-        preprocessing = preprocess_metadata
+        training=True
     )
 
     val_dataset = ISICDataset(
@@ -65,8 +65,7 @@ def run_training(args):
             image_size=args.image_size,
             training=False
         ),
-        training=True,
-        preprocessing = preprocess_metadata
+        training=True
     )
 
     # 4. Create DataLoaders
