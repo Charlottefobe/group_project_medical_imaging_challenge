@@ -18,7 +18,7 @@ from dataset import (
     build_transforms,
     read_metadata,
     split_metadata,
-    keep_lesion_only,
+    lesion_roi_crop,
 )
 
 
@@ -60,7 +60,7 @@ def run_training(args):
         training=True
     ),
     training=True, 
-    preprocessing = keep_lesion_only
+    preprocessing = lesion_roi_crop
 )
     val_dataset = ISICDataset(
     metadata=val_df,
@@ -70,7 +70,7 @@ def run_training(args):
         training=False
     ),
     training=True,
-    preprocessing = keep_lesion_only
+    preprocessing = lesion_roi_crop
 )
 
 
