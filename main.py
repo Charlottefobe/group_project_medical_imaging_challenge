@@ -59,8 +59,7 @@ def run_training(args):
         image_size=args.image_size,
         training=True
     ),
-    training=True, 
-    preprocessing = preprocess_metadata
+    training=True
 )
     val_dataset = ISICDataset(
     metadata=val_df,
@@ -69,8 +68,7 @@ def run_training(args):
         image_size=args.image_size,
         training=False
     ),
-    training=True,
-    preprocessing = preprocess_metadata
+    training=True
 )
 
 
@@ -288,7 +286,7 @@ def run_prediction(args):
             image_size=args.image_size,
             training=False
         ),
-        training=False,
+        training=False
     )
 
     # 4. Create DataLoader
