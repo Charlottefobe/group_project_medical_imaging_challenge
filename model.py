@@ -1,6 +1,10 @@
 from torch import nn
 import torch
 from torchvision.models import resnet50, ResNet50_Weights
+from torchvision.models import (
+    efficientnet_b3,
+    EfficientNet_B3_Weights,
+)
 
 
 class SkinLesionClassifier(nn.Module):
@@ -10,12 +14,15 @@ class SkinLesionClassifier(nn.Module):
         super().__init__()
 
         # TODO: Define a small CNN or adapt a torchvision backbone.
-        self.backbone = resnet50(weights=ResNet50_Weights.DEFAULT)
+        self.backbone = efficientnet_b3(
+            weights=EfficientNet_B3_Weights.DEFAULT
+        )
 
-        num_features = self.backbone.fc.in_features
+        # Aantal features van de classifier opvragen
+        num_features = self.backbone.classifier[1].in_features
 
         # TODO: Define a classification head with one output per image.
-        self.backbone.fc = nn.Linear(num_features, 1)
+        self.backbone.classifier[1] = nn.Linear(num_features, 1)
 
     def forward(self, images):
 
