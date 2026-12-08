@@ -18,7 +18,7 @@ from dataset import (
     build_transforms,
     read_metadata,
     split_metadata,
-    remove_hair_dullrazor,
+    apply_clahe,
 )
 
 
@@ -60,7 +60,7 @@ def run_training(args):
         training=True
     ),
     training=True, 
-    preprocessing = remove_hair_dullrazor
+    preprocessing = apply_clahe
 )
     val_dataset = ISICDataset(
     metadata=val_df,
@@ -70,7 +70,7 @@ def run_training(args):
         training=False
     ),
     training=True,
-    preprocessing = remove_hair_dullrazor
+    preprocessing = apply_clahe
 )
 
 
