@@ -18,7 +18,7 @@ from dataset import (
     build_transforms,
     read_metadata,
     split_metadata,
-    apply_clahe,
+    preprocess_metadata,
 )
 
 
@@ -60,7 +60,7 @@ def run_training(args):
         training=True
     ),
     training=True, 
-    preprocessing = apply_clahe
+    preprocessing = preprocess_metadata
 )
     val_dataset = ISICDataset(
     metadata=val_df,
@@ -70,7 +70,7 @@ def run_training(args):
         training=False
     ),
     training=True,
-    preprocessing = apply_clahe
+    preprocessing = preprocess_metadata
 )
 
 
