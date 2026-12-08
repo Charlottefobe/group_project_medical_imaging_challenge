@@ -18,7 +18,7 @@ from dataset import (
     build_transforms,
     read_metadata,
     split_metadata,
-    preprocess_metadata,
+    keep_lesion_only,
 )
 
 
@@ -59,7 +59,8 @@ def run_training(args):
         image_size=args.image_size,
         training=True
     ),
-    training=True
+    training=True, 
+    preprocessing = keep_lesion_only
 )
     val_dataset = ISICDataset(
     metadata=val_df,
@@ -68,7 +69,8 @@ def run_training(args):
         image_size=args.image_size,
         training=False
     ),
-    training=True
+    training=True,
+    preprocessing = keep_lesion_only
 )
 
 
@@ -286,7 +288,7 @@ def run_prediction(args):
             image_size=args.image_size,
             training=False
         ),
-        training=False
+        training=False,
     )
 
     # 4. Create DataLoader
