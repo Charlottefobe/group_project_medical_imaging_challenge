@@ -18,7 +18,7 @@ from dataset import (
     build_transforms,
     read_metadata,
     split_metadata,
-    lesion_roi_crop,
+    keep_lesion_only,
 )
 
 
@@ -57,7 +57,8 @@ def run_training(args):
     image_path=args.data_dir / "train-image.hdf5",
     transform=build_transforms(
         image_size=args.image_size,
-        training=True
+        training=True,
+        preprocessing=keep_lesion_only
     ),
     training=True
 )
@@ -66,7 +67,8 @@ def run_training(args):
     image_path=args.data_dir / "train-image.hdf5",
     transform=build_transforms(
         image_size=args.image_size,
-        training=False
+        training=False,
+        preprocessing=keep_lesion_only
     ),
     training=True
 )
