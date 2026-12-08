@@ -57,20 +57,20 @@ def run_training(args):
     image_path=args.data_dir / "train-image.hdf5",
     transform=build_transforms(
         image_size=args.image_size,
-        training=True,
-        preprocessing=keep_lesion_only
+        training=True
     ),
-    training=True
+    training=True, 
+    preprocessing = keep_lesion_only
 )
     val_dataset = ISICDataset(
     metadata=val_df,
     image_path=args.data_dir / "train-image.hdf5",
     transform=build_transforms(
         image_size=args.image_size,
-        training=False,
-        preprocessing=keep_lesion_only
+        training=False
     ),
-    training=True
+    training=True,
+    preprocessing = keep_lesion_only
 )
 
 
@@ -288,7 +288,7 @@ def run_prediction(args):
             image_size=args.image_size,
             training=False
         ),
-        training=False
+        training=False,
     )
 
     # 4. Create DataLoader
