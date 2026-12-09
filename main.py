@@ -49,7 +49,8 @@ def run_training(args):
     )
 
     #Neem slechts 10% van de metadata
-    train_df = train_df.sample(frac=0.1, random_state=args.seed)
+    #train_df = train_df.sample(frac=0.1, random_state=args.seed)
+
     # 3. Create datasets
 
     train_dataset = ISICDataset(
