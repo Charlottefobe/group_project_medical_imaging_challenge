@@ -3,3 +3,6 @@ isic-2024-challenge/
 *.hdf5
 *.jpg
 train-image/
+
+# Generated experiment outputs
+outputs/
