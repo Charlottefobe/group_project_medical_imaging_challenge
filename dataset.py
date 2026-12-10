@@ -479,7 +479,7 @@ def analyze_metadata(df, target_col="target", min_completeness_pct=80.0, alpha=0
             group_1 = valid_data[valid_data[target_col] == 1][col]
 
             if len(group_0) > 0 and len(group_1) > 0:
-                stat, p_val = stats.manwhitneyu(group_0, group_1, alternative="two-sided")
+                stat, p_val = stats.mannwhitneyu(group_0, group_1, alternative="two-sided")
                 var_type = "Numeriek"
             else:
                 continue
