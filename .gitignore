@@ -6,3 +6,6 @@ train-image/
 
 # Generated experiment outputs
 outputs/
+# Python cache
+__pycache__/
+*.pyc
