@@ -20,6 +20,21 @@ from dataset import (
     split_metadata,
     apply_clahe,
 )
+class FocalLoss(nn.Module):
+    def __init__(self, alpha=0.25, gamma=2.0):
+        super().__init__()
+        self.alpha = alpha
+        self.gamma = gamma
+
+    def forward(self, logits, targets):
+        targets = targets.float()
+        bce = nn.functional.binary_cross_entropy_with_logits(
+            logits, targets, reduction="none"
+        )
+        pt = torch.exp(-bce)
+        alpha_t = self.alpha * targets + (1 - self.alpha) * (1 - targets)
+        loss = alpha_t * (1 - pt) ** self.gamma * bce
+        return loss.mean()
 
 
 def run_training(args):
@@ -102,9 +117,7 @@ def run_training(args):
         device=device
     )
 
-    criterion = nn.BCEWithLogitsLoss(
-        pos_weight=pos_weight
-    )
+    criterion = FocalLoss(alpha=0.75, gamma=2.0)
 
     # 7. Define optimizer and GradScaler
     optimizer = torch.optim.AdamW(
