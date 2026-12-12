@@ -441,3 +441,64 @@ class ISICDataset(Dataset):
             )
 
         return sample
+
+# statistische relevantie-analyse voor metadata
+def analyze_metadata(df, target_col="target", min_completeness_pct=80.0, alpha=0.05):
+
+    import scipy.stats as stats
+
+    # niet te testen
+    exclude_cols = [target_col, "isic_id",
+                    "patient_id", "lesion_id",
+                    "iddx_1", "iddx_2", "iddx_3",
+                    "iddx_4", "iddx_5", "iddx_full",
+                    "mel_mitotic_index", "mel_thick_mm",
+                    "copyright_license", "attribution"]
+
+    feature_cols = [c for c in df.columns if c not in exclude_cols]
+    total_rows = len(df)
+    results = []
+
+    # data analyse
+    for col in feature_cols:
+        valid_data = df[[col, target_col]].dropna()
+        n_valid = len(valid_data)
+        completeness_pct = (n_valid/total_rows)*100
+
+        if completeness_pct < min_completeness_pct:
+            results.append({"parameter":col,
+                            "completeness_pct":completeness_pct,
+                            "Status Data": f"AFGEKEURD (< {min_completeness_pct:.0f}%)",
+                            "Type Variabale": "-", "p-waarde": np.nan,
+                            "Statistisch Relevant?": "Overslaan"})
+            continue
+
+        #Mann-Whitney U voor numeriek, Chi-kwadraat voor categorisch
+        if pd.api.types.is_numeric_dtype(valid_data[col]):
+            group_0 = valid_data[valid_data[target_col] == 0][col]
+            group_1 = valid_data[valid_data[target_col] == 1][col]
+
+            if len(group_0) > 0 and len(group_1) > 0:
+                stat, p_val = stats.manwhitneyu(group_0, group_1, alternative="two-sided")
+                var_type = "Numeriek"
+            else:
+                continue
+
+        else:
+            contingency_table = pd.crosstab(valid_data[col], valid_data[target_col])
+            stat, p_val, _, _ = stats.chi2_contingency(contingency_table)
+            var_type = "Categorisch"
+
+        is_significant = p_val <= alpha
+
+        results.append({"parameter":col, "completeness(%)": completeness_pct,
+                        "Status Data": "VOLDOENDE DATA",
+                        "Type Variabele": var_type, "p-waarde": p_val,
+                        "Statistisch Relevant?": "Ja" if is_significant else "Nee",
+                        })
+    report_df = pd.DataFrame(results)
+
+    #sorteren volgens kleinste p-waarde
+    report_df = report_df.sort_values(by=["Status Data", "p-waarde"], ascending=[True, True]).reset_index(drop=True)
+
+    return report_df

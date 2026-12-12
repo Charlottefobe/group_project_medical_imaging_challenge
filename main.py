@@ -60,8 +60,8 @@ def run_training(args):
         image_size=args.image_size,
         training=True
     ),
-    training=True, 
-    preprocessing = apply_clahe
+    training=True,
+    preprocessing=remove_hair_dullrazor
 )
     val_dataset = ISICDataset(
     metadata=val_df,
@@ -71,7 +71,7 @@ def run_training(args):
         training=False
     ),
     training=True,
-    preprocessing = apply_clahe
+    preprocessing=remove_hair_dullrazor
 )
 
 
