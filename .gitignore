@@ -1,1 +1,5 @@
 isic-2024-challenge/
+*.csv
+*.hdf5
+*.jpg
+train-image/
