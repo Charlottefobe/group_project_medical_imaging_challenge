@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_curve, auc
+from scipy.stats import rankdata
 
 # ---- EDIT ONLY THIS SECTION ----
 MODELS = {
@@ -18,18 +19,42 @@ MODELS = {
 # Ensemble weights are applied to raw probabilities, not ranks.
 # Add or replace entries to match the FINAL ensemble definitions.
 ENSEMBLES = {
-    "Metadata": {"LR": 1/3, "CatBoost": 1/3, "XGBoost": 1/3},
-    "EfficientNet + metadata": {"EfficientNet": .9, "LR": .1/3, "CatBoost": .1/3, "XGBoost": .1/3},
-    "ResNet50 + EfficientNet + metadata": {"ResNet50": .45, "EfficientNet": .45,
-                                                "LR": .1/3, "CatBoost": .1/3, "XGBoost": .1/3},
+    "Metadata (probability)": {
+        "method": "probability",
+        "weights": {
+            "LR": 1/3,
+            "CatBoost": 1/3,
+            "XGBoost": 1/3
+        }
+    },
+
+    "EfficientNet + metadata (probability)": {
+        "method": "probability",
+        "weights": {
+            "EfficientNet": 0.9,
+            "LR": 0.1/3,
+            "CatBoost": 0.1/3,
+            "XGBoost": 0.1/3
+        }
+    },
+
+    "EfficientNet + metadata (rank)": {
+        "method": "rank",
+        "weights": {
+            "EfficientNet": 0.9,
+            "LR": 0.1/3,
+            "CatBoost": 0.1/3,
+            "XGBoost": 0.1/3
+        }
+    }
 }
-REFERENCE_MODEL = "EfficientNet + metadata"  # compare all other models against this
+REFERENCE_MODEL = "EfficientNet + metadata (probability)"  # compare all other models against this
 N_BOOTSTRAPS = 2000
 SEED = 42
 OUTPUT_DIR = Path("results/statistical_tests")
 # Optional weight sensitivity for a two-component blend: change to None to disable.
 # Component names can refer to either MODELS or ENSEMBLES; no circular definitions.
-WEIGHT_SWEEP = ("EfficientNet", "Metadata")
+WEIGHT_SWEEP = None
 # ---- END EDIT SECTION ----
 
 
@@ -76,17 +101,40 @@ def load_predictions():
 
 def make_ensembles(pred):
     combined = dict(pred)
-    for name, weights in ENSEMBLES.items():
+
+    for name, config in ENSEMBLES.items():
+        weights = config["weights"]
+        method = config["method"]
+
         if name in combined:
-            raise ValueError(f"Duplicate model/ensemble name: {name}")
-        if not np.isclose(sum(weights.values()), 1.0, atol=1e-8):
+            raise ValueError(f"Duplicate name: {name}")
+
+        if not np.isclose(sum(weights.values()), 1.0):
             raise ValueError(f"{name}: weights must sum to 1")
+
         missing = set(weights) - set(combined)
         if missing:
-            raise ValueError(f"{name}: missing component(s) {missing}. Define components first.")
-        combined[name] = sum(w * combined[k] for k, w in weights.items())
-    return combined
+            raise ValueError(f"{name}: missing components {missing}")
 
+        if method == "probability":
+            combined[name] = sum(
+                w * combined[model]
+                for model, w in weights.items()
+            )
+
+        elif method == "rank":
+            combined[name] = sum(
+                w * (
+                    rankdata(combined[model], method="average")
+                    / len(combined[model])
+                )
+                for model, w in weights.items()
+            )
+
+        else:
+            raise ValueError(f"Unknown method: {method}")
+
+    return combined
 
 def main():
     y, patients, raw = load_predictions()
