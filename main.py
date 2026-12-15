@@ -1,4 +1,3 @@
-
 import argparse
 from pathlib import Path
 import pandas as pd
@@ -18,7 +17,6 @@ from dataset import (
     build_transforms,
     read_metadata,
     split_metadata,
-    apply_clahe,
 )
 
 
@@ -60,8 +58,7 @@ def run_training(args):
         image_size=args.image_size,
         training=True
     ),
-    training=True,
-    preprocessing=remove_hair_dullrazor
+    training=True
 )
     val_dataset = ISICDataset(
     metadata=val_df,
@@ -70,8 +67,7 @@ def run_training(args):
         image_size=args.image_size,
         training=False
     ),
-    training=True,
-    preprocessing=remove_hair_dullrazor
+    training=True
 )
 
 
@@ -289,7 +285,7 @@ def run_prediction(args):
             image_size=args.image_size,
             training=False
         ),
-        training=False,
+        training=False
     )
 
     # 4. Create DataLoader
