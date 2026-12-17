@@ -9,3 +9,16 @@ outputs/
 # Python cache
 __pycache__/
 *.pyc
+
+# Local model checkpoints and archives
+image_inference/**/*.pt
+metadata_inference/**/*.cbm
+metadata_inference/**/*.joblib
+metadata_inference/**/*.pkl
+metadata_inference/**/final_model.json
+*.zip
+
+# Local development environment
+.venv/
+.idea/
+.vscode/
